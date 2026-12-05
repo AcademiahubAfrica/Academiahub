@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { userPagesMetadata } from "@/app/data/Exports";
+import CommunityBanner from "@/components/user/dashboard/CommunityBanner";
 import Header from "@/components/user/dashboard/Header";
 import ResearchPageSkeleton from "@/components/user/dashboard/ResearchPageSkeleton";
 import MainContent from "@/components/user/dashboard/MainContent";
@@ -24,9 +25,10 @@ const Page = async ({
   const category = first(params.category) ?? "";
   const sort = first(params.sort) ?? "";
 
+  const inviteUrl = process.env.WHATSAPP_COMMUNITY_URL?.trim();
   return (
-    <div className="w-full">
-      <Header />
+    <div className="w-full lg:px-6.25">
+      {Boolean(inviteUrl) ? <CommunityBanner /> : <Header />}
 
       <Suspense fallback={<ResearchPageSkeleton />}>
         <MainContent search={search} category={category} sort={sort} />

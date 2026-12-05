@@ -13,7 +13,11 @@ const filterButtons = [
   { label: "All", value: "all", variant: "ghost2" as const },
   { label: "Research", value: "RESEARCH", variant: "outline2" as const },
   { label: "Seminar", value: "SEMINAR", variant: "outline2" as const },
-  { label: "Final Year Project", value: "PROJECT", variant: "outline2" as const },
+  {
+    label: "Final Year Project",
+    value: "PROJECT",
+    variant: "outline2" as const,
+  },
   { label: "Analysis", value: "ANALYSIS", variant: "outline2" as const },
 ];
 
@@ -44,7 +48,7 @@ const ResearchFilters = () => {
         {pageName}
       </h2>
 
-      <div className="flex lg:bg-white rounded-b-2xl   items-center lg:min-h-16 lg:px-9 min-h-7 justify-between ">
+      <div className="flex lg:bg-white rounded-b-2xl   items-center lg:min-h-16  min-h-7 justify-between ">
         {/* CATEGORY FILTER */}
         <div className="lg:flex items-center flex-wrap gap-7.75 hidden">
           {filterButtons.map(({ label, value, variant }) => (
