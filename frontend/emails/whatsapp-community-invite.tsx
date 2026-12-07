@@ -2,6 +2,7 @@ import {
   Body,
   Button,
   Container,
+  Font,
   Head,
   Heading,
   Hr,
@@ -48,8 +49,15 @@ const GRAY_900 = "#111827";
 const GRAY_700 = "#374151";
 const FONT_STACK =
   "'IBM Plex Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif"; // --font-primary
+// Rounded corners degrade to square in Windows Outlook, which ignores
+// border-radius. That is an acceptable look, so there is no VML fallback.
 const RADIUS = "10px"; // --radius
 const BUTTON_RADIUS = "8px"; // button rounded-md
+// IBM Plex Sans (Latin) from Google Fonts. It is a variable font, so one file
+// covers all three weights.
+const IBM_PLEX_SANS_WOFF2 =
+  "https://fonts.gstatic.com/s/ibmplexsans/v23/zYXzKVElMYYaJe8bpLHnCwDKr932-G7dytD-Dmu1syxeKYY.woff2";
+const FONT_WEIGHTS = [400, 500, 600] as const;
 
 interface WhatsAppCommunityInviteProps {
   /** Origin the banner image is served from. Not NEXTAUTH_URL: a local render would embed localhost. */
@@ -64,12 +72,23 @@ export function WhatsAppCommunityInvite({
   return (
     <Html lang="en">
       <Head>
-        {/* Email HTML, not a Next.js page: the font has to be linked inline. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
-        />
+        {/*
+          @font-face in a <style> block instead of a <link>: Gmail, Outlook and
+          Yahoo strip <link>. Clients that support web fonts (Apple Mail, iOS,
+          Outlook for Mac, Samsung, Thunderbird) load IBM Plex Sans; the rest
+          use the Helvetica/Arial stack. <Font> also sets mso-font-alt so
+          Windows Outlook doesn't fall back to Times New Roman.
+        */}
+        {FONT_WEIGHTS.map((weight) => (
+          <Font
+            key={weight}
+            fontFamily="IBM Plex Sans"
+            fallbackFontFamily={["Helvetica", "Arial", "sans-serif"]}
+            webFont={{ url: IBM_PLEX_SANS_WOFF2, format: "woff2" }}
+            fontWeight={weight}
+            fontStyle="normal"
+          />
+        ))}
       </Head>
       <Body style={body}>
         <Container style={card}>
@@ -176,14 +195,17 @@ const card: React.CSSProperties = {
   margin: "0 auto",
   backgroundColor: "#ffffff",
   borderRadius: RADIUS,
-  overflow: "hidden",
 };
 
+// No `overflow: hidden` on the card to clip the banner: the image rounds its
+// own top corners instead. No CSS `height` either (Yahoo strips it) and no
+// height attribute, so the image keeps its aspect ratio as the width shrinks.
 const banner: React.CSSProperties = {
   display: "block",
   width: "100%",
-  height: "auto",
+  maxWidth: "600px",
   border: 0,
+  borderRadius: `${RADIUS} ${RADIUS} 0 0`,
 };
 
 const content: React.CSSProperties = {
@@ -210,7 +232,6 @@ const accentRule: React.CSSProperties = {
   margin: "16px 0 24px",
   border: "none",
   borderTop: `4px solid ${ACCENT}`,
-  borderRadius: "2px",
 };
 
 const paragraph: React.CSSProperties = {
