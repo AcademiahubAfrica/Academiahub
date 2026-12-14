@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { redirect } from "next/navigation";
 import prisma from "@/prisma/connection";
+import { isProfileComplete } from "@/lib/profile/isProfileComplete";
 
 export default async function OnboardingLayout({
   children,
@@ -25,15 +26,7 @@ export default async function OnboardingLayout({
     },
   });
 
-  const bio = user?.Profile[0]?.bio;
-  const isProfileComplete =
-    !!user?.name?.trim() &&
-    !!bio?.institution?.trim() &&
-    !!bio?.department?.trim() &&
-    !!bio?.country?.trim() &&
-    !!bio?.state?.trim();
-
-  if (isProfileComplete) {
+  if (isProfileComplete({ name: user?.name, bio: user?.Profile[0]?.bio })) {
     redirect("/dashboard");
   }
 
