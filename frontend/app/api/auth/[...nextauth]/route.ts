@@ -218,7 +218,7 @@ export const authOptions:NextAuthOptions = {
 
         // Also covers a deleted account, whose token would otherwise outlive it.
         if (!current || isSessionRetired(token.sv, current.sessionVersion)) {
-          // Empty token: no `sub`, so the session callback below assigns no id.
+          // Empty token: no `sub`, so the session callback below returns no session.
           return {};
         }
 
@@ -228,7 +228,14 @@ export const authOptions:NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      if (session.user && token.sub) {
+      /* A retired token arrives here empty. NextAuth would still wrap it in a
+         session with a blank `user`, which reads as signed in. It treats an
+         empty object as no session, on the server and in `useSession`. */
+      if (!token.sub) {
+        return {} as typeof session;
+      }
+
+      if (session.user) {
         session.user.id = token.sub;
       }
 

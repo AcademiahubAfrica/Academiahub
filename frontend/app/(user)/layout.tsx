@@ -12,7 +12,7 @@ export default async function UserLayout({
   children: React.ReactNode;
 }) {
   const userInfo = await getServerSession(authOptions);
-  if (!userInfo?.user) {
+  if (!userInfo?.user?.id) {
     redirect("/login");
   }
 
