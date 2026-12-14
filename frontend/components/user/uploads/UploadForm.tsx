@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 import { Upload, X } from "lucide-react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useCallback } from "react";
 import { z } from "zod";
@@ -79,7 +79,6 @@ const UploadForm = () => {
     register,
     resetField,
     handleSubmit,
-    watch,
     control,
     setValue,
     formState: { errors, isSubmitting },
@@ -94,7 +93,7 @@ const UploadForm = () => {
     },
   });
 
-  const selectedFile = watch("file");
+  const selectedFile = useWatch({ control, name: "file" });
 
   const handleFileChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
