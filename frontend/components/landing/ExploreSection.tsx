@@ -28,7 +28,7 @@ const ExploreSection = async ({
   const userId = session?.user?.id;
   const { likedIds, savedIds } = await getDocumentUserState(
     userId,
-    documents.map((document: any) => document.id),
+    documents.map((document) => document.id),
   );
 
   return (
@@ -55,7 +55,7 @@ const ExploreSection = async ({
             </p>
           ) : (
             <div className="grid w-full mx-auto lg:w-[95%] grid-cols-2 gap-2 md:gap-4 lg:grid-cols-3">
-              {documents.map((doc: any, index: number) => (
+              {documents.map((doc, index) => (
                 <div key={doc.id} className={index === 3 ? "lg:hidden" : ""}>
                   <ResearchCard
                     data={doc}
