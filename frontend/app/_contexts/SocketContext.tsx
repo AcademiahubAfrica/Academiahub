@@ -8,7 +8,7 @@ import {
   ReactNode,
 } from "react";
 import { useSession } from "next-auth/react";
-import type { TypedSocket } from "@/lib/messaging/socketManager";
+import type { SocketStatus, TypedSocket } from "@/lib/messaging/socketManager";
 import {
   connect,
   disconnect,
@@ -21,14 +21,14 @@ import {
 
 interface SocketContextType {
   socket: TypedSocket | null;
-  isConnected: boolean;
+  status: SocketStatus;
 }
 
 const SocketContext = createContext<SocketContextType | null>(null);
 
 export const SocketProvider = ({ children }: { children: ReactNode }) => {
-  const { status } = useSession();
-  const { socket, isConnected } = useSyncExternalStore(
+  const { status: sessionStatus } = useSession();
+  const { socket, status } = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
@@ -36,20 +36,20 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
   // Connect/disconnect based on auth status
   useEffect(() => {
-    if (status === "authenticated") {
+    if (sessionStatus === "authenticated") {
       connect();
-    } else if (status === "unauthenticated") {
+    } else if (sessionStatus === "unauthenticated") {
       disconnect();
     }
 
     return () => {
       disconnect();
     };
-  }, [status]);
+  }, [sessionStatus]);
 
   // Set up idle timeout listeners
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (sessionStatus !== "authenticated") return;
 
     const onActivity = () => resetIdleTimer(true);
     const events = ["mousemove", "keydown", "touchstart", "scroll"];
@@ -60,10 +60,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       events.forEach((e) => window.removeEventListener(e, onActivity));
       clearIdleTimer();
     };
-  }, [status]);
+  }, [sessionStatus]);
 
   return (
-    <SocketContext.Provider value={{ socket, isConnected }}>
+    <SocketContext.Provider value={{ socket, status }}>
       {children}
     </SocketContext.Provider>
   );

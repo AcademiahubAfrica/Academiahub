@@ -1,4 +1,4 @@
-import rateLimit, { type Options } from "express-rate-limit";
+import { rateLimit, type Options } from "express-rate-limit";
 import { Request, Response } from "express";
 import "../types";
 import { requestContext, securityLog } from "../lib/securityLog";
