@@ -25,7 +25,7 @@ export default function HowItWorksPage() {
         <ol className="space-y-16 md:space-y-24">
           {steps.map((step, i) => (
             // Text and card swap sides on every other step from tablet up.
-            <li key={step.title} className={`flex flex-col ${i % 2 ? "md:flex-row-reverse" : "md:flex-row"} items-center justify-between gap-10 md:gap-8 lg:gap-20`}>
+            <li key={step.title} id={`step-${i + 1}`} className={`flex flex-col ${i % 2 ? "md:flex-row-reverse" : "md:flex-row"} items-center justify-between gap-10 md:gap-8 lg:gap-20`}>
               <div className="w-full md:basis-1/2 lg:max-w-md">
                 <span className="inline-block bg-linear-to-r from-primary-500 to-primary-700 text-white px-7 py-2.5 rounded-lg text-xl md:text-2xl font-semibold mb-5">Step {i + 1}</span>
                 <h3 className="text-base md:text-lg font-semibold text-gray-900 mb-1.5">{step.title}</h3>

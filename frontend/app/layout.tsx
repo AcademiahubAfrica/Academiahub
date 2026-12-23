@@ -1,4 +1,4 @@
-import { Galada, Geist, Geist_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Galada, Geist, Geist_Mono, IBM_Plex_Sans, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import AppProvider from "./AppProvider";
 import Script from "next/script";
@@ -20,6 +20,14 @@ const galada = Galada({
   weight: "400"
 });
 
+
+// italic serif used for the numbered "Why Choose" items
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
+  subsets: ["latin"],
+  style: "italic",
+  weight: ["400", "700"],
+});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -61,7 +69,7 @@ export default function RootLayout({
       </head>
 
       <body
-        className={`${geistSans.variable} ${galada.variable} ${geistMono.variable} ${ibmPlexSans.variable} antialiased`}
+        className={`${geistSans.variable} ${galada.variable} ${playfair.variable} ${geistMono.variable} ${ibmPlexSans.variable} antialiased`}
       >
         <AppProvider>
           <Toaster position="top-right" reverseOrder={false} />

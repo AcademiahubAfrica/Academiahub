@@ -24,7 +24,7 @@ export default function AboutUsPage() {
       <PageHero title="About AcademiaHub" subtitle="Built by students, for students. Making academic research accessible, collaborative, and rewarding." />
 
       <div className="max-w-6xl mx-auto px-6 lg:px-12 py-14 lg:py-16">
-        <section className="flex flex-col md:flex-row items-center gap-8 lg:gap-14">
+        <section id="story" className="flex flex-col md:flex-row items-center gap-8 lg:gap-14">
           <div className="w-full md:basis-1/2 space-y-4 text-gray-900">
             <h2 className="text-lg lg:text-xl font-bold">Our Story</h2>
             {story.map((p) => <p key={p} className="text-sm lg:text-base leading-relaxed">{p}</p>)}
@@ -35,7 +35,7 @@ export default function AboutUsPage() {
           </div>
         </section>
 
-        <section className="mt-20 lg:mt-36 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 max-w-4xl mx-auto">
+        <section id="mission-vision" className="mt-20 lg:mt-36 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 max-w-4xl mx-auto">
           {values.map(({ title, Icon, card, icon, text }) => (
             <div key={title} className={`${card} rounded-xl p-6 lg:p-8`}>
               <div className={`${icon} text-white size-12 rounded-lg flex items-center justify-center mb-4`}>

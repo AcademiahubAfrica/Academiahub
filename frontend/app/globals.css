@@ -59,6 +59,7 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-galada: var(--font-galada);
+  --font-playfair: var(--font-playfair);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -221,6 +222,11 @@ html {
   @apply mx-auto px-2 md:px-4
   /* margin-inline: auto; */
   /* padding-inline: 2rem; */;
+}
+/* Landing page content width, measured from the Figma screenshots:
+   mobile (<768) 20px sides, tablet (768–1279) 40px, desktop (1280+) 64px inside a 1440 frame. */
+@utility landing-container {
+  @apply mx-auto w-full max-w-[1440px] px-5 md:px-10 xl:px-16;
 }
 .scrollbar-hide {
   -ms-overflow-style: none;
