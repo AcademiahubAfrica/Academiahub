@@ -16,7 +16,7 @@ export default function TestimonialsPage() {
     <main className="min-h-screen bg-white">
       <PageHero title="What Our Users Say" subtitle="Hear from students, researchers, and educators who use AcademiaHub every day" />
 
-      <section className="px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+      <section id="reviews" className="px-4 sm:px-6 lg:px-8 py-10 md:py-14">
         <ul className="max-w-6xl mx-auto bg-[#F7F7F8] rounded-2xl p-4 sm:p-6 lg:p-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
           {testimonials.map(({ id, name, avatar, rating, quote }) => (
             <li key={id}>
@@ -37,7 +37,7 @@ export default function TestimonialsPage() {
         </ul>
       </section>
 
-      <section className="px-4 sm:px-6 lg:px-8 pt-4 pb-16 md:pb-24">
+      <section id="featured" className="px-4 sm:px-6 lg:px-8 pt-4 pb-16 md:pb-24">
         {/* Gradient border: the outer layer shows through a 1.5px gap. */}
         <div className="max-w-2xl mx-auto rounded-3xl p-[1.5px] bg-linear-to-r from-primary-400 via-[#FACC15] to-primary-400">
           <figure className="rounded-[calc(1.5rem-1.5px)] bg-white px-6 py-7 md:px-8 md:py-8">

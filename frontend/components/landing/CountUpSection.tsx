@@ -47,14 +47,14 @@ const CountUpSection = () => {
 
   return (
     <section ref={sectionRef} className="bg-primary-darker">
-      <div className="container w-screen justify-between py-4! md:p-10! flex items-center text-center text-white  ">
+      <div className="landing-container justify-between py-7.5 md:py-11 xl:py-8 flex items-center text-center text-white">
         {stats.map(({ text, value }, index) => (
           <div
             className={`space-y-1 w-1/3 ${index === 2 ? "border-0" : "border-r-[0.3px] border-white/40"}`}
             key={index}
           >
             <h3
-              className="text-[32px] font-medium md:font-semibold md:text-[48px] lg:font-bold text-6xl"
+              className="text-[32px] leading-none font-medium md:text-[48px] xl:text-[60px]"
               aria-label={`${value}+ ${text}`}
             >
               <span
@@ -65,7 +65,7 @@ const CountUpSection = () => {
                 {value}+
               </span>
             </h3>
-            <p className="font-medium text-sm md:text-base">{text}</p>
+            <p className="font-medium text-xs md:text-sm">{text}</p>
           </div>
         ))}
       </div>

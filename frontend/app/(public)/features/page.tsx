@@ -19,9 +19,11 @@ export default function FeaturesPage() {
   return (
     <main className="min-h-screen bg-white">
       <PageHero title="Features for Academic Success" subtitle="Everything you need to access, share, and discover quality academic publications in one comprehensive platform." />
-      <WhyChooseUs fancyStyle={false} />
+      <div id="why-choose-us">
+        <WhyChooseUs fancyStyle={false} />
+      </div>
 
-      <section className="bg-primary-100 py-14 md:py-20 px-4 sm:px-6">
+      <section id="benefits" className="bg-primary-100 py-14 md:py-20 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto">
           <header className="text-center mb-8 md:mb-10">
             <h2 className="text-xl md:text-2xl font-semibold text-gray-900 mb-2">Additional Benefits</h2>
