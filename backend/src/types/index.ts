@@ -28,6 +28,11 @@ export interface TypingPayload {
   conversationId: string;
 }
 
+/** Answer to one message:send, so the sender knows what became of it. */
+export type MessageSendResult =
+  | { ok: true; msgId: string }
+  | { ok: false; error: string };
+
 // Server → Client
 export interface PresenceSyncPayload {
   onlineUserIds: string[];

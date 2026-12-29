@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/prisma/connection";
 import { denied } from "@/lib/logging/denied";
+import { isProfileComplete } from "@/lib/profile/isProfileComplete";
 
 /**
  * GET /api/profile/me
@@ -104,18 +105,27 @@ export async function PUT(request: NextRequest) {
       imageUpdate = image;
     }
 
+    const existingProfile = await prisma.profile.findFirst({
+      where: { userId },
+      select: { id: true, bio: true },
+    });
+
     const bioData = {
       institution: String(institution ?? "").trim(),
       department: String(department ?? "").trim(),
-      aboutMe: String(aboutMe ?? "").trim(),
+      // Onboarding doesn't send this field, so leave what is already there.
+      aboutMe: String(aboutMe ?? existingProfile?.bio?.aboutMe ?? "").trim(),
       state: String(state ?? "").trim(),
       country: String(country ?? "").trim(),
     };
 
-    const existingProfile = await prisma.profile.findFirst({
-      where: { userId },
-      select: { id: true },
-    });
+    // Saving an incomplete profile would send the user back to onboarding.
+    if (!isProfileComplete({ name, bio: bioData })) {
+      return NextResponse.json(
+        { error: "Institution, department and country are required" },
+        { status: 400 },
+      );
+    }
 
     const [, profile] = await prisma.$transaction([
       prisma.user.update({

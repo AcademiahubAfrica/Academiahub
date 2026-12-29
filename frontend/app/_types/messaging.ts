@@ -56,6 +56,13 @@ export interface ReadReceipt {
   user: { id: string; name: string | null };
 }
 
+/** A message the server has not confirmed. Once it does, it is a `Message`. */
+export type OutgoingMessage = {
+  localId: number;
+  conversationId: string;
+  content: string;
+} & ({ status: "sending" } | { status: "failed"; error: string });
+
 // ─── Socket.IO Event Payloads ──────────────────────────────────────────
 
 /** Client → Server */
@@ -74,9 +81,9 @@ export interface TypingPayload {
 }
 
 /** Server → Client */
-export interface MessageAckPayload {
-  msgId: string;
-}
+export type MessageSendResult =
+  | { ok: true; msgId: string }
+  | { ok: false; error: string };
 
 export interface MessageNewPayload {
   id: string;
@@ -123,7 +130,10 @@ export interface NotificationNewPayload {
 // ─── Socket Event Maps (for type-safe emit/on) ────────────────────────
 
 export interface ClientToServerEvents {
-  "message:send": (payload: MessageSendPayload) => void;
+  "message:send": (
+    payload: MessageSendPayload,
+    ack: (result: MessageSendResult) => void,
+  ) => void;
   "read:mark": (payload: ReadMarkPayload) => void;
   "typing:start": (payload: TypingPayload) => void;
   "typing:stop": (payload: TypingPayload) => void;
@@ -131,7 +141,6 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
-  "message:ack": (payload: MessageAckPayload) => void;
   "message:new": (payload: MessageNewPayload) => void;
   "read:update": (payload: ReadUpdatePayload) => void;
   typing: (payload: TypingEventPayload) => void;

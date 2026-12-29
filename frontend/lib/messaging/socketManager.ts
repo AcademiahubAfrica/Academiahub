@@ -6,26 +6,48 @@ import type {
 
 export type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
+/**
+ * Where the one socket is in its life.
+ *
+ * - idle: deliberately closed (signed out, or inactive for a while)
+ * - connecting: first handshake in progress
+ * - connected: usable
+ * - reconnecting: dropped or unreachable; socket.io is retrying by itself
+ * - failed: refused by the server or no token; nothing is retrying
+ */
+export type SocketStatus =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "failed";
+
 interface SocketState {
+  /** Set only while connected, so holding one means it can be used. */
   socket: TypedSocket | null;
-  isConnected: boolean;
+  status: SocketStatus;
 }
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL!;
 const IDLE_TIMEOUT = 5 * 60 * 1000; // 5 minutes
+/* Activity restarts a failed connection, and mousemove counts as activity, so
+   without a pause a refusal would be retried many times a second. */
+const FAILED_RETRY_MS = 10 * 1000;
 
-let state: SocketState = { socket: null, isConnected: false };
-let connecting = false;
+let state: SocketState = { socket: null, status: "idle" };
+/* One socket for the life of the page. Reusing it is what stops an outage from
+   opening a second connection next to the one already retrying. */
+let client: TypedSocket | null = null;
+let handshakeId = 0;
+let failedAt = 0;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
-function notify() {
+function setStatus(status: SocketStatus) {
+  if (status === "failed") failedAt = Date.now();
+  if (status === state.status) return;
+  state = { status, socket: status === "connected" ? client : null };
   listeners.forEach((l) => l());
-}
-
-function setState(partial: Partial<SocketState>) {
-  state = { ...state, ...partial };
-  notify();
 }
 
 async function fetchToken(): Promise<string | null> {
@@ -39,72 +61,93 @@ async function fetchToken(): Promise<string | null> {
   }
 }
 
-export async function connect() {
-  if (connecting || state.socket?.connected) return;
-  connecting = true;
-
-  const initialToken = await fetchToken();
-  if (!initialToken) {
-    connecting = false;
-    return;
-  }
-
-  // Spent on the first handshake; every later one mints its own.
-  let unusedToken: string | null = initialToken;
-
-  const socket = io(BACKEND_URL, {
+function createClient(): TypedSocket {
+  const socket: TypedSocket = io(BACKEND_URL, {
     path: "/ws",
+    autoConnect: false,
     /* A function rather than a fixed object: socket.io calls it for every
        handshake, reconnects included. Tokens expire in minutes, so a
        reconnect after any real outage has to carry a fresh one. */
     auth: (cb) => {
-      if (unusedToken) {
-        cb({ token: unusedToken });
-        unusedToken = null;
-        return;
-      }
-      void fetchToken().then((token) => cb({ token: token ?? "" }));
+      const id = ++handshakeId;
+      void fetchToken().then((token) => {
+        // Closed or restarted while the token was loading.
+        if (id !== handshakeId) return;
+        if (token) cb({ token });
+        else close("failed");
+      });
     },
     transports: ["websocket", "polling"],
-  }) as TypedSocket;
-
-  socket.on("connect", () => {
-    connecting = false;
-    setState({ socket, isConnected: true });
   });
 
-  socket.on("disconnect", () => {
-    connecting = false;
-    setState({ socket: null, isConnected: false });
-  });
+  socket.on("connect", () => setStatus("connected"));
 
-  // Without this a rejected handshake leaves `connecting` stuck true and
-  // blocks every later attempt.
-  socket.on("connect_error", () => {
-    connecting = false;
+  // `active` is socket.io's own answer to "will you retry by yourself?"
+  socket.on("disconnect", (reason) => {
+    // close() caused this one and sets the status itself.
+    if (reason === "io client disconnect") return;
+    setStatus(socket.active ? "reconnecting" : "failed");
   });
+  socket.on("connect_error", () =>
+    setStatus(socket.active ? "reconnecting" : "failed"),
+  );
 
-  // Store socket immediately so disconnect() can reach it
-  state = { ...state, socket };
+  return socket;
+}
+
+function close(status: "idle" | "failed") {
+  handshakeId++;
+  client?.disconnect();
+  setStatus(status);
+}
+
+function open() {
+  if (state.status !== "idle" && state.status !== "failed") return;
+  client ??= createClient();
+  setStatus("connecting");
+  client.connect();
+}
+
+export function connect() {
+  if (
+    state.status === "failed" &&
+    Date.now() - failedAt < FAILED_RETRY_MS
+  ) {
+    return;
+  }
+  open();
+}
+
+/** Resolves with a usable socket, or null if none is ready in time. */
+export function whenConnected(timeoutMs: number): Promise<TypedSocket | null> {
+  // Asked for explicitly, so skip the pause after a failure.
+  open();
+  if (state.socket) return Promise.resolve(state.socket);
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(state.socket);
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    const unsubscribe = subscribe(() => {
+      if (state.socket || state.status === "failed") finish();
+    });
+  });
 }
 
 export function disconnect() {
-  state.socket?.disconnect();
-  connecting = false;
-  // State cleanup happens in the "disconnect" event handler
+  close("idle");
 }
 
 export function resetIdleTimer(shouldReconnect: boolean) {
   if (idleTimer) clearTimeout(idleTimer);
 
-  if (shouldReconnect && !state.socket?.connected) {
-    connect();
-  }
+  if (shouldReconnect) connect();
 
   // Disconnect after 5 min idle
-  idleTimer = setTimeout(() => {
-    disconnect();
-  }, IDLE_TIMEOUT);
+  idleTimer = setTimeout(disconnect, IDLE_TIMEOUT);
 }
 
 export function clearIdleTimer() {
@@ -125,7 +168,7 @@ export function getSnapshot(): SocketState {
   return state;
 }
 
-const serverState: SocketState = { socket: null, isConnected: false };
+const serverState: SocketState = { socket: null, status: "idle" };
 
 export function getServerSnapshot(): SocketState {
   return serverState;

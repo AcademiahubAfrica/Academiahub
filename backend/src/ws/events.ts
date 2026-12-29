@@ -3,6 +3,7 @@ import prisma from "../lib/prisma";
 import { sendToUser, getOtherParticipantId } from "./connections";
 import {
   MessageSendPayload,
+  MessageSendResult,
   ReadMarkPayload,
   TypingPayload,
 } from "../types";
@@ -16,8 +17,27 @@ const READ_DEBOUNCE_MS = 5000;
 /** Tracks message rate per user: userId → timestamps of recent messages */
 const messageRateMap = new Map<string, number[]>();
 
-/** Tracks read:mark debounce: "conversationId:userId" → last upsert timestamp */
-const readDebounceMap = new Map<string, number>();
+/**
+ * Open read:mark windows: "conversationId:userId" → the newest mark that
+ * arrived during the window, or null if none has. Saved when the window ends,
+ * because dropping it would leave the last message of a quick exchange unread.
+ */
+const readWindows = new Map<string, (() => Promise<void>) | null>();
+
+function throttleRead(key: string, save: () => Promise<void>): void {
+  if (readWindows.has(key)) {
+    readWindows.set(key, save);
+    return;
+  }
+
+  readWindows.set(key, null);
+  void save();
+  setTimeout(() => {
+    const latest = readWindows.get(key);
+    readWindows.delete(key);
+    if (latest) throttleRead(key, latest);
+  }, READ_DEBOUNCE_MS);
+}
 
 function checkMessageRate(userId: string): boolean {
   const now = Date.now();
@@ -49,31 +69,37 @@ function stripHtml(str: string): string {
 export async function handleMessageSend(
   socket: Socket,
   userId: string,
-  payload: MessageSendPayload
+  payload: MessageSendPayload,
+  ack?: (result: MessageSendResult) => void
 ): Promise<void> {
+  /* A client without an ack callback still gets the old uncorrelated event.
+     Checked at runtime because the argument comes from the client. */
+  const reject = (error: string) => {
+    if (typeof ack === "function") ack({ ok: false, error });
+    else socket.emit("error", { message: error });
+  };
+
   const { conversationId, content } = payload;
 
   if (!conversationId || typeof conversationId !== "string") {
-    socket.emit("error", { message: "Invalid conversationId" });
+    reject("Invalid conversationId");
     return;
   }
 
   if (!content || typeof content !== "string") {
-    socket.emit("error", { message: "Message content is required" });
+    reject("Message content is required");
     return;
   }
 
   const sanitized = stripHtml(content).trim();
 
   if (sanitized.length === 0 || sanitized.length > MAX_MESSAGE_LENGTH) {
-    socket.emit("error", {
-      message: `Message must be 1–${MAX_MESSAGE_LENGTH} characters`,
-    });
+    reject(`Message must be 1–${MAX_MESSAGE_LENGTH} characters`);
     return;
   }
 
   if (!checkMessageRate(userId)) {
-    socket.emit("error", { message: "Rate limit exceeded. Slow down." });
+    reject("Rate limit exceeded. Slow down.");
     return;
   }
 
@@ -90,7 +116,7 @@ export async function handleMessageSend(
     });
 
     if (!conversation) {
-      socket.emit("error", { message: "Conversation not found" });
+      reject("Conversation not found");
       return;
     }
 
@@ -98,7 +124,7 @@ export async function handleMessageSend(
       conversation.participantAId !== userId &&
       conversation.participantBId !== userId
     ) {
-      socket.emit("error", { message: "Forbidden" });
+      reject("Forbidden");
       return;
     }
 
@@ -110,7 +136,7 @@ export async function handleMessageSend(
         : conversation.participantA;
 
     if (!recipient.allowMessages) {
-      socket.emit("error", { message: "This user is not accepting messages" });
+      reject("This user is not accepting messages");
       return;
     }
 
@@ -123,13 +149,14 @@ export async function handleMessageSend(
       },
     });
 
-    // ACK to sender
-    socket.emit("message:ack", { msgId: message.id });
-
     // Push to both participants
     const recipientId = getOtherParticipantId(conversation, userId);
     sendToUser(recipientId, "message:new", message);
     sendToUser(userId, "message:new", message);
+
+    /* After message:new, so the sender's screen has the real message before it
+       drops the "Sending…" one. */
+    if (typeof ack === "function") ack({ ok: true, msgId: message.id });
 
     // Create a notification for the recipient (fire-and-forget)
     try {
@@ -161,15 +188,15 @@ export async function handleMessageSend(
     }
   } catch (err) {
     console.error("message:send error:", err);
-    socket.emit("error", { message: "Failed to send message" });
+    reject("Failed to send message");
   }
 }
 
-export async function handleReadMark(
+export function handleReadMark(
   socket: Socket,
   userId: string,
   payload: ReadMarkPayload
-): Promise<void> {
+): void {
   const { conversationId, lastMsgId } = payload;
 
   if (
@@ -182,13 +209,16 @@ export async function handleReadMark(
     return;
   }
 
-  // Server-side debounce
-  const debounceKey = `${conversationId}:${userId}`;
-  const lastUpsert = readDebounceMap.get(debounceKey) ?? 0;
-  if (Date.now() - lastUpsert < READ_DEBOUNCE_MS) {
-    return;
-  }
+  throttleRead(`${conversationId}:${userId}`, () =>
+    saveReadMark(socket, userId, payload)
+  );
+}
 
+async function saveReadMark(
+  socket: Socket,
+  userId: string,
+  { conversationId, lastMsgId }: ReadMarkPayload
+): Promise<void> {
   try {
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
@@ -222,15 +252,10 @@ export async function handleReadMark(
       create: { conversationId, userId, lastReadMessageId: lastMsgId },
     });
 
-    readDebounceMap.set(debounceKey, Date.now());
-
-    // Notify the other participant
-    const recipientId = getOtherParticipantId(conversation, userId);
-    sendToUser(recipientId, "read:update", {
-      conversationId,
-      userId,
-      lastMsgId,
-    });
+    // Both sides: the reader's own tabs use it to clear the unread dot.
+    const update = { conversationId, userId, lastMsgId };
+    sendToUser(getOtherParticipantId(conversation, userId), "read:update", update);
+    sendToUser(userId, "read:update", update);
   } catch (err) {
     console.error("read:mark error:", err);
   }

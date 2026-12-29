@@ -2,11 +2,14 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Send } from "lucide-react";
-import { useSendMessage, useTyping } from "@/lib/messaging/hooks";
+import { useTyping } from "@/lib/messaging/hooks";
+import { useSocket } from "@/app/_contexts/SocketContext";
 
 interface MessageInputProps {
   conversationId: string;
-  onSend?: (text: string) => void;
+  onSend: (text: string) => void;
+  getDraft: (conversationId: string) => string;
+  saveDraft: (conversationId: string, text: string) => void;
 }
 
 const MAX_LENGTH = 5000;
@@ -16,14 +19,16 @@ const SEND_COOLDOWN_MS = 300;
 export default function MessageInput({
   conversationId,
   onSend,
+  getDraft,
+  saveDraft,
 }: MessageInputProps) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => getDraft(conversationId));
   const [cooldown, setCooldown] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { send } = useSendMessage();
+  const { status } = useSocket();
   const { startTyping, stopTyping } = useTyping(conversationId);
 
   // Auto-resize textarea
@@ -50,6 +55,7 @@ export default function MessageInput({
     const val = e.target.value;
     if (val.length > MAX_LENGTH) return;
     setText(val);
+    saveDraft(conversationId, val);
 
     // Typing events
     startTyping();
@@ -62,6 +68,7 @@ export default function MessageInput({
     if (!trimmed || cooldown) return;
 
     setText("");
+    saveDraft(conversationId, "");
     stopTyping();
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
 
@@ -69,14 +76,13 @@ export default function MessageInput({
     setCooldown(true);
     cooldownTimerRef.current = setTimeout(() => setCooldown(false), SEND_COOLDOWN_MS);
 
-    send(conversationId, trimmed);
-    onSend?.(trimmed);
+    onSend(trimmed);
 
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
       textareaRef.current.focus();
     }
-  }, [text, cooldown, conversationId, send, onSend, stopTyping]);
+  }, [text, cooldown, conversationId, onSend, saveDraft, stopTyping]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -91,6 +97,14 @@ export default function MessageInput({
 
   return (
     <div className="px-4 pb-4 pt-2 bg-white border-t border-gray-100">
+      {(status === "reconnecting" || status === "failed") && (
+        <p role="status" className="mb-1 text-xs text-gray-600">
+          {status === "reconnecting"
+            ? "You're offline. Reconnecting…"
+            : "Can't connect to messages right now."}
+        </p>
+      )}
+
       {showCounter && (
         <div
           className={`text-xs mb-1 text-right ${

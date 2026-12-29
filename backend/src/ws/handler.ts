@@ -3,7 +3,7 @@ import { Server, Socket } from "socket.io";
 import { verifyToken } from "../middleware/verifySession";
 import { addSocket, removeSocket, isUserOnline, broadcastPresence, getOnlinePartners } from "./connections";
 import { handleMessageSend, handleReadMark, handleTyping } from "./events";
-import { MessageSendPayload, ReadMarkPayload, TypingPayload } from "../types";
+import { MessageSendPayload, MessageSendResult, ReadMarkPayload, TypingPayload } from "../types";
 import { requestContext, securityLog } from "../lib/securityLog";
 
 export function createSocketServer(httpServer: HttpServer): Server {
@@ -79,9 +79,15 @@ export function createSocketServer(httpServer: HttpServer): Server {
       });
     });
 
-    socket.on("message:send", (payload: MessageSendPayload) => {
-      handleMessageSend(socket, userId, payload);
-    });
+    socket.on(
+      "message:send",
+      (
+        payload: MessageSendPayload,
+        ack?: (result: MessageSendResult) => void
+      ) => {
+        handleMessageSend(socket, userId, payload, ack);
+      }
+    );
 
     socket.on("read:mark", (payload: ReadMarkPayload) => {
       handleReadMark(socket, userId, payload);

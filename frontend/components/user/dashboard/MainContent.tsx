@@ -13,7 +13,12 @@ type MainContentProps = {
   sort?: string;
 };
 
-const VALID_CATEGORIES = new Set(["RESEARCH", "SEMINAR", "PROJECT", "ANALYSIS"]);
+const VALID_CATEGORIES = new Set([
+  "RESEARCH",
+  "SEMINAR",
+  "PROJECT",
+  "ANALYSIS",
+]);
 
 const SORT_OPTIONS: Record<string, Prisma.DocumentFindManyArgs["orderBy"]> = {
   recent: { createdAt: "desc" },
@@ -72,7 +77,7 @@ const MainContent = async ({
   return (
     <>
       <ResearchFilters />
-      <div className="lg:px-6.25 mt-4">
+      <div className=" mt-4">
         <div className="md:hidden w-full my-3">
           <SearchBar />
         </div>
@@ -98,11 +103,15 @@ const MainContent = async ({
   );
 };
 
-function buildWhere(search: string, category: string): Prisma.DocumentWhereInput {
+function buildWhere(
+  search: string,
+  category: string,
+): Prisma.DocumentWhereInput {
   const where: Prisma.DocumentWhereInput = {};
 
   if (category && VALID_CATEGORIES.has(category.toUpperCase())) {
-    where.category = category.toUpperCase() as Prisma.DocumentWhereInput["category"];
+    where.category =
+      category.toUpperCase() as Prisma.DocumentWhereInput["category"];
   }
 
   if (search) {

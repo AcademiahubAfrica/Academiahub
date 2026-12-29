@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useSocket } from "@/app/_contexts/SocketContext";
+import { whenConnected } from "@/lib/messaging/socketManager";
 import {
   fetchConversations,
   createConversation,
@@ -18,6 +19,7 @@ import type {
   ConversationListItem,
   MessagePage,
   MessageNewPayload,
+  OutgoingMessage,
   TypingEventPayload,
   UserSearchResult,
   Conversation,
@@ -28,6 +30,7 @@ import type {
 export function useConversations() {
   const { socket } = useSocket();
   const queryClient = useQueryClient();
+  const hasConnectedRef = useRef(false);
 
   const query = useQuery<ConversationListItem[]>({
     queryKey: ["conversations"],
@@ -38,13 +41,33 @@ export function useConversations() {
   useEffect(() => {
     if (!socket) return;
 
-    const onNewMessage = () => {
+    // Anything sent while the socket was down was never pushed to us.
+    if (hasConnectedRef.current) {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["messages"] });
+    }
+    hasConnectedRef.current = true;
+
+    const onNewMessage = ({ conversationId }: MessageNewPayload) => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      /* The open thread shows it live. Other threads only need to know their
+         cached history is out of date for when they are opened. */
+      queryClient.invalidateQueries({
+        queryKey: ["messages", conversationId],
+        refetchType: "none",
+      });
+    };
+
+    // Sent once a read mark is saved, which is when the unread dot can go.
+    const onReadUpdate = () => {
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
     };
 
     socket.on("message:new", onNewMessage);
+    socket.on("read:update", onReadUpdate);
     return () => {
       socket.off("message:new", onNewMessage);
+      socket.off("read:update", onReadUpdate);
     };
   }, [socket, queryClient]);
 
@@ -87,27 +110,87 @@ export function useCreateConversation() {
   });
 }
 
-// ─── useSendMessage ────────────────────────────────────────────────────
+// ─── useOutbox ─────────────────────────────────────────────────────────
 
-export function useSendMessage() {
-  const { socket } = useSocket();
-  const lastSentRef = useRef(0);
+const SEND_TIMEOUT_MS = 10_000;
+
+/**
+ * Messages on their way out, across all conversations.
+ *
+ * Lives in the inbox rather than in a thread, so a failure is still there when
+ * the user comes back to the conversation it happened in.
+ */
+export function useOutbox() {
+  const queryClient = useQueryClient();
+  const [outbox, setOutbox] = useState<OutgoingMessage[]>([]);
+  const nextIdRef = useRef(1);
+
+  const discard = useCallback((localId: number) => {
+    setOutbox((prev) => prev.filter((m) => m.localId !== localId));
+  }, []);
+
+  const deliver = useCallback(
+    async (localId: number, conversationId: string, content: string) => {
+      const fail = (error: string) =>
+        setOutbox((prev) =>
+          prev.map((m) =>
+            m.localId === localId ? { ...m, status: "failed", error } : m,
+          ),
+        );
+
+      const socket = await whenConnected(SEND_TIMEOUT_MS);
+      if (!socket) {
+        fail("You're offline");
+        return;
+      }
+
+      try {
+        const result = await socket
+          .timeout(SEND_TIMEOUT_MS)
+          .emitWithAck("message:send", { conversationId, content });
+
+        if (result.ok) discard(localId);
+        else fail(result.error);
+      } catch {
+        /* No answer is not a no: the message may have been saved before the
+           connection dropped. Reload the thread so the user can see whether it
+           arrived before sending it twice. */
+        fail("Couldn't confirm this was sent");
+        queryClient.invalidateQueries({
+          queryKey: ["messages", conversationId],
+        });
+      }
+    },
+    [discard, queryClient],
+  );
 
   const send = useCallback(
     (conversationId: string, content: string) => {
-      if (!socket) return;
-
-      // 300ms debounce (STRIDE #4)
-      const now = Date.now();
-      if (now - lastSentRef.current < 300) return;
-      lastSentRef.current = now;
-
-      socket.emit("message:send", { conversationId, content });
+      const localId = nextIdRef.current++;
+      setOutbox((prev) => [
+        ...prev,
+        { localId, conversationId, content, status: "sending" },
+      ]);
+      void deliver(localId, conversationId, content);
     },
-    [socket],
+    [deliver],
   );
 
-  return { send };
+  const retry = useCallback(
+    ({ localId, conversationId, content }: OutgoingMessage) => {
+      setOutbox((prev) =>
+        prev.map((m) =>
+          m.localId === localId
+            ? { localId, conversationId, content, status: "sending" }
+            : m,
+        ),
+      );
+      void deliver(localId, conversationId, content);
+    },
+    [deliver],
+  );
+
+  return { outbox, send, retry, discard };
 }
 
 // ─── useTyping ─────────────────────────────────────────────────────────

@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getInitials } from "@/lib/messaging/utils";
-import { profileSchema, ProfileSchemaType } from "@/lib/schemas/settingsSchema";
+import { profileSchema, ProfileSchemaType } from "@/lib/schemas/profileSchema";
 import { Bio } from "@/app/_types/author";
 import { useHashHighlight } from "@/lib/hooks/useHashHighlight";
 
@@ -146,14 +146,14 @@ const EditProfileForm = ({ profileData }: { profileData: ProfileData }) => {
     setSelectedCountryCode(countryCode);
     setSelectedStateCode("");
     const country = countries.find((c) => c.isoCode === countryCode);
-    setValue("country", country?.name ?? "");
-    setValue("state", "");
+    setValue("country", country?.name ?? "", { shouldValidate: true });
+    setValue("state", "", { shouldValidate: true });
   };
 
   const handleStateChange = (stateCode: string) => {
     setSelectedStateCode(stateCode);
     const state = states.find((s) => s.isoCode === stateCode);
-    setValue("state", state?.name ?? "");
+    setValue("state", state?.name ?? "", { shouldValidate: true });
   };
 
   const onSubmit = async (data: ProfileSchemaType) => {

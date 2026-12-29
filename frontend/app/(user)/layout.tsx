@@ -2,17 +2,19 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { redirect } from "next/navigation";
 import prisma from "@/prisma/connection";
+import { isProfileComplete } from "@/lib/profile/isProfileComplete";
 import Sidebar from "../../components/Sidebar";
 import UserHeader from "../../components/UserHeader";
 import MobileSidebarSwipeZone from "../../components/MobileSidebarSwipeZone";
 import { SidebarProvider } from "@/components/SidebarContext";
+import { ThemeProvider } from "@/components/theme-provider";
 export default async function UserLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const userInfo = await getServerSession(authOptions);
-  if (!userInfo?.user) {
+  if (!userInfo?.user?.id) {
     redirect("/login");
   }
 
@@ -37,37 +39,37 @@ export default async function UserLayout({
     },
   });
 
-  const bio = user?.Profile[0]?.bio;
-  const isProfileComplete =
-    !!user?.name?.trim() &&
-    !!bio?.institution?.trim() &&
-    !!bio?.department?.trim() &&
-    !!bio?.country?.trim() &&
-    !!bio?.state?.trim();
-
-  if (!isProfileComplete) {
+  if (!isProfileComplete({ name: user?.name, bio: user?.Profile[0]?.bio })) {
     redirect("/onboarding");
   }
   const userInfoToShare = user?.Profile[0]?.user;
   return (
-    <SidebarProvider>
-      <MobileSidebarSwipeZone />
-      <div className="h-screen w-full bg-[#FAFAFA] flex overflow-hidden">
-        {/* DESKTOP SIDEBAR */}
-        <div className="hidden relative md:block h-full">
-          <Sidebar />
-        </div>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      disableTransitionOnChange={false}
+    >
+      <SidebarProvider>
+        <MobileSidebarSwipeZone />
+        <div className="h-screen w-full bg-[#FAFAFA] flex overflow-hidden">
+          {/* DESKTOP SIDEBAR */}
+          <div className="hidden relative md:block h-full">
+            <Sidebar />
+          </div>
 
-        {/* RIGHT SIDE (HEADER + OUTLET) */}
-        <div className="flex-1 flex flex-col h-full overflow-y-auto">
-          <header className="sticky top-0 z-50 w-full bg-white/90">
-            <UserHeader userInfoToShare={userInfoToShare} />
-          </header>
+          {/* RIGHT SIDE (HEADER + OUTLET) */}
+          <div className="flex-1 flex flex-col h-full overflow-y-auto">
+            <header className="sticky top-0 z-50 w-full bg-white/90">
+              <UserHeader userInfoToShare={userInfoToShare} />
+            </header>
 
-          {/* OUTLET */}
-          <main className="flex-1 min-h-0 px-2 lg:p-0 lg:pb-6">{children}</main>
+            {/* OUTLET */}
+            <main className="flex-1 min-h-0 px-2 lg:p-0 lg:pb-6">
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
+    </ThemeProvider>
   );
 }

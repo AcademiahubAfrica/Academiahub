@@ -12,6 +12,8 @@ interface MessageListProps {
   onLoadMore: () => void;
   isFetchingMore: boolean;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
+  /** Rendered after the last message. */
+  children?: React.ReactNode;
 }
 
 export default function MessageList({
@@ -21,6 +23,7 @@ export default function MessageList({
   onLoadMore,
   isFetchingMore,
   messagesEndRef,
+  children,
 }: MessageListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -84,6 +87,8 @@ export default function MessageList({
           </div>
         );
       })}
+
+      {children}
 
       <div ref={messagesEndRef} />
     </div>

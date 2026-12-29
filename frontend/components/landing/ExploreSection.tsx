@@ -57,7 +57,7 @@ const ExploreSection = async ({
               No publications found
             </p>
           ) : (
-            <div className="publication-list grid mx-auto grid-cols-[minmax(0,311px)] gap-y-20 justify-center w-full md:grid-cols-[repeat(2,minmax(0,374px))] md:gap-x-8.75 md:gap-y-8 xl:grid-cols-[repeat(3,350px)] xl:gap-x-20.5">
+            <div className="grid w-full mx-auto lg:w-[95%] grid-cols-2 gap-2 md:gap-4 lg:grid-cols-3">
               {documents.map((doc, index) => (
                 <div key={doc.id} className={index === 3 ? "hidden md:block xl:hidden" : ""}>
                   <ResearchCard

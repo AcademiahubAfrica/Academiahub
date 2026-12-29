@@ -25,7 +25,7 @@ import {
 import {
   onboardingProfileSchema,
   OnboardingProfileSchemaType,
-} from "@/lib/schemas/settingsSchema";
+} from "@/lib/schemas/profileSchema";
 
 interface OnboardingProfileFormProps {
   userName: string;
